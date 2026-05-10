@@ -51,16 +51,27 @@ public abstract class MiddlewareBase : IDisposable
     /// </summary>
     /// <param name="context">The <see cref="HttpContext"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The executor session.</returns>
-    protected async ValueTask<ExecutorSession> GetExecutorSessionAsync(
+    /// <returns>
+    /// The executor session, or <c>null</c> if the requested schema
+    /// does not exist.
+    /// </returns>
+    protected async ValueTask<ExecutorSession?> GetExecutorSessionAsync(
         HttpContext context,
         CancellationToken cancellationToken)
     {
         if (DynamicSchemaMiddleware.TryGetSchemaName(context, out var schemaName))
         {
             var executorProvider = context.RequestServices.GetRequiredService<IRequestExecutorProvider>();
-            var executor = await executorProvider.GetExecutorAsync(schemaName, cancellationToken);
-            return new ExecutorSession(executor);
+
+            try
+            {
+                var executor = await executorProvider.GetExecutorAsync(schemaName, cancellationToken);
+                return new ExecutorSession(executor);
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
         }
 
         return await Executor.GetOrCreateSessionAsync(cancellationToken);
@@ -120,6 +131,20 @@ public abstract class MiddlewareBase : IDisposable
 
         _options = _baseOptions;
         return _options;
+    }
+
+    /// <summary>
+    /// Writes a schema-not-found error response to the HTTP context.
+    /// </summary>
+    /// <param name="context">The <see cref="HttpContext"/>.</param>
+    /// <param name="schemaName">The schema name that was not found.</param>
+    /// <returns>A task that represents the asynchronous write operation.</returns>
+    protected static Task WriteSchemaNotFoundAsync(HttpContext context, string schemaName)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        context.Response.ContentType = "application/json; charset=utf-8";
+        var json = $"{{\"errors\":[{{\"message\":\"The requested schema '{schemaName}' does not exist.\",\"extensions\":{{\"code\":\"SCHEMA_NOT_FOUND\"}}}}]}}";
+        return context.Response.WriteAsync(json, context.RequestAborted);
     }
 
     public void Dispose()

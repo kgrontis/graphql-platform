@@ -309,6 +309,39 @@ public class DynamicSchemaTests(TestServerFactory serverFactory) : ServerTestBas
         Assert.Equal("TenantA", result.Data!["who"]!.ToString());
     }
 
+    [Fact]
+    public async Task MapGraphQL_DynamicSchema_ReturnsErrorForUnknownTenant()
+    {
+        // arrange
+        var server = ServerFactory.Create(
+            services =>
+            {
+                services.AddRouting();
+                services.AddGraphQLServer("tenant-a")
+                    .AddQueryType<QueryA>();
+            },
+            app => app
+                .UseRouting()
+                .UseEndpoints(endpoints =>
+                {
+                    endpoints.MapGraphQLHttp(
+                        "/graphql",
+                        context => context.Request.Headers["X-Tenant-Id"].ToString());
+                }));
+
+        // act: request with an unregistered tenant
+        var result = await PostDynamicAsync(
+            server,
+            new ClientQueryRequest { Query = "{ who }" },
+            "/graphql",
+            "X-Tenant-Id",
+            "unknown-tenant");
+
+        // assert: should return 400 with a helpful error
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Contains("does not exist", result.Errors![0]["message"]!.ToString());
+    }
+
     private static async Task<ClientQueryResult> PostDynamicAsync(
         TestServer server,
         ClientQueryRequest request,

@@ -43,6 +43,14 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
         if (isCandidate)
         {
             var session = await GetExecutorSessionAsync(context, context.RequestAborted);
+
+            if (session is null)
+            {
+                DynamicSchemaMiddleware.TryGetSchemaName(context, out var schemaName);
+                await WriteSchemaNotFoundAsync(context, schemaName ?? "unknown");
+                return;
+            }
+
             var options = GetOptions(context);
 
             if (options.EnableSchemaRequests)

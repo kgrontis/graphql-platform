@@ -31,6 +31,14 @@ public sealed class WebSocketSubscriptionMiddleware : MiddlewareBase
     private async Task HandleWebSocketSessionAsync(HttpContext context)
     {
         var session = await GetExecutorSessionAsync(context, context.RequestAborted);
+
+        if (session is null)
+        {
+            DynamicSchemaMiddleware.TryGetSchemaName(context, out var schemaName);
+            await WriteSchemaNotFoundAsync(context, schemaName ?? "unknown");
+            return;
+        }
+
         var options = GetOptions(context);
 
         using (session.DiagnosticEvents.WebSocketSession(context))

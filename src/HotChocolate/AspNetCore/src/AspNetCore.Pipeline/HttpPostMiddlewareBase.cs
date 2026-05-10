@@ -35,6 +35,13 @@ public abstract class HttpPostMiddlewareBase : MiddlewareBase
             var ct = context.RequestAborted;
             var session = await GetExecutorSessionAsync(context, ct);
 
+            if (session is null)
+            {
+                DynamicSchemaMiddleware.TryGetSchemaName(context, out var schemaName);
+                await WriteSchemaNotFoundAsync(context, schemaName ?? "unknown");
+                return;
+            }
+
             using (session.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpPost))
             {
                 await HandleRequestAsync(context, session, ct);
