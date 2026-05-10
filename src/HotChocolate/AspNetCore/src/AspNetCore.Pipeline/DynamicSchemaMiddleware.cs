@@ -36,11 +36,14 @@ public sealed class DynamicSchemaMiddleware
     /// <summary>
     /// Invokes the middleware.
     /// </summary>
-    /// <param name="context">The <see cref="HttpContext"/>.</param>
+/// <param name="context">The <see cref="HttpContext"/>.</param>
     public async Task InvokeAsync(HttpContext context)
     {
         var schemaName = _schemaNameResolver(context);
-        context.Items[SchemaNameKey] = schemaName;
+        if (!string.IsNullOrEmpty(schemaName))
+        {
+            context.Items[SchemaNameKey] = schemaName;
+        }
         await _next(context);
     }
 
@@ -52,13 +55,13 @@ public sealed class DynamicSchemaMiddleware
     /// <param name="schemaName">
     /// The resolved schema name, or <c>null</c> if no schema name was resolved.
     /// </param>
-    /// <returns>
+/// <returns>
     /// <c>true</c> if a schema name was resolved for the current request;
     /// otherwise, <c>false</c>.
     /// </returns>
     public static bool TryGetSchemaName(HttpContext context, out string? schemaName)
     {
-        if (context.Items.TryGetValue(SchemaNameKey, out var value) && value is string s)
+        if (context.Items.TryGetValue(SchemaNameKey, out var value) && value is string s && !string.IsNullOrEmpty(s))
         {
             schemaName = s;
             return true;
